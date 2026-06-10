@@ -36,6 +36,25 @@ function validarCNPJ(cnpj) {
 function normStr(s) { return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim(); }
 function soDigitos(s) { return String(s||'').replace(/\D/g,''); }
 
+const UF_SIGLAS = new Set(['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO']);
+const UF_NOME_PARA_SIGLA = {
+  'acre':'AC','alagoas':'AL','amapa':'AP','amazonas':'AM','bahia':'BA','ceara':'CE',
+  'distrito federal':'DF','espirito santo':'ES','goias':'GO','maranhao':'MA',
+  'mato grosso':'MT','mato grosso do sul':'MS','minas gerais':'MG','para':'PA',
+  'paraiba':'PB','parana':'PR','pernambuco':'PE','piaui':'PI','rio de janeiro':'RJ',
+  'rio grande do norte':'RN','rio grande do sul':'RS','rondonia':'RO','roraima':'RR',
+  'santa catarina':'SC','sao paulo':'SP','sergipe':'SE','tocantins':'TO',
+};
+
+function normalizeUfBr(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const up = s.toUpperCase();
+  if (/^[A-Z]{2}$/.test(up) && UF_SIGLAS.has(up)) return up;
+  const mapped = UF_NOME_PARA_SIGLA[normStr(s)];
+  return mapped || '';
+}
+
 function parsearEndereco(raw) {
   if (!raw) return { rua:'', numero:'', complemento:'' };
   const partes = raw.split(',').map(p => p.trim()).filter(Boolean);
@@ -71,7 +90,7 @@ function parseRow(r) {
   }
   const cepStr = soDigitos(get('CEP'));
   const end    = parsearEndereco(get('Endereço de entrega'));
-  return { nome: get('Nome do destinatário'), cpf: soDigitos(get('CPF do Comprador')).slice(0,11), rua: end.rua, numero: end.numero, complemento: end.complemento, bairro: get('Bairro'), cidade, uf: get('UF'), cep: cepStr ? parseInt(cepStr) : null, raw_end: get('Endereço de entrega') };
+  return { nome: get('Nome do destinatário'), cpf: soDigitos(get('CPF do Comprador')).slice(0,11), rua: end.rua, numero: end.numero, complemento: end.complemento, bairro: get('Bairro'), cidade, uf: normalizeUfBr(get('UF')), cep: cepStr ? parseInt(cepStr) : null, raw_end: get('Endereço de entrega') };
 }
 
 function showToast(msg, type = '') {

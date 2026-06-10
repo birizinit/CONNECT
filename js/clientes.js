@@ -53,7 +53,7 @@ function parseMercadoLivreClientRow(row, keys) {
   const endRaw = get(keys.endereco) || '';
   const end    = parsearEndereco(endRaw);
   const cidade = get(keys.cidade);
-  const uf     = get(keys.uf).toUpperCase().slice(0, 2);
+  const uf     = normalizeUfBr(get(keys.uf));
   const cepStr = soDigitos(get(keys.cep));
 
   return {
@@ -87,7 +87,7 @@ function parseMercadoLivreClientsFile(buf) {
     doc:       mlColKey(sample, n => /tipo e numero do documento/.test(n)),
     endereco:  mlLastColKey(sample, n => n === 'endereco'),
     cidade:    mlColKey(sample, n => n === 'cidade'),
-    uf:        mlColKey(sample, n => n === 'estado'),
+    uf:        mlLastColKey(sample, n => n === 'estado'),
     cep:       mlColKey(sample, n => n === 'cep'),
   };
 
