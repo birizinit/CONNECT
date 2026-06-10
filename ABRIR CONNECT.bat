@@ -6,7 +6,7 @@ cd /d "%~dp0"
 echo.
 echo  ========================================
 echo   CONNECT Lar Plasticos
-echo   Servidor local (Vercel)
+echo   Servidor local (Netlify)
 echo  ========================================
 echo.
 
@@ -18,7 +18,7 @@ if errorlevel 1 (
     exit /b 1
 )
 
-if not exist "node_modules\vercel" (
+if not exist "node_modules\netlify-cli" (
     echo Instalando dependencias...
     call npm install --no-fund --no-audit
     if errorlevel 1 (
@@ -29,14 +29,7 @@ if not exist "node_modules\vercel" (
     echo.
 )
 
-if not exist ".env" (
-    echo.
-    echo [AVISO] Arquivo .env nao encontrado.
-    echo Copie .env.example para .env e preencha as chaves da API.
-    echo.
-)
-
-echo Abrindo http://localhost:3000
+echo Abrindo http://localhost:8888
 echo Para parar: feche esta janela ou Ctrl+C
 echo.
 

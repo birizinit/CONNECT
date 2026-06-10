@@ -1,0 +1,18 @@
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[[redirects]]
+  from   = "/api/vtex/*"
+  to     = "/.netlify/functions/vtex-proxy/:splat"
+  status = 200
+
+[[redirects]]
+  from   = "/api/ploomes/*"
+  to     = "/.netlify/functions/ploomes-proxy/:splat"
+  status = 200
+
+[[redirects]]
+  from   = "/api/history"
+  to     = "/.netlify/functions/history"
+  status = 200

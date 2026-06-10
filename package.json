@@ -2,10 +2,10 @@
   "name": "connect-larplasticos",
   "private": true,
   "scripts": {
-    "dev": "vercel dev --listen 3000 --open",
-    "start": "vercel dev --listen 3000 --open"
+    "dev": "netlify dev --port 8888",
+    "start": "netlify dev --port 8888"
   },
   "devDependencies": {
-    "vercel": "^41.0.0"
+    "netlify-cli": "^22.4.0"
   }
 }
