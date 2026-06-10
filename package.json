@@ -1,0 +1,11 @@
+{
+  "name": "connect-larplasticos",
+  "private": true,
+  "scripts": {
+    "dev": "vercel dev --listen 3000 --open",
+    "start": "vercel dev --listen 3000 --open"
+  },
+  "devDependencies": {
+    "vercel": "^41.0.0"
+  }
+}

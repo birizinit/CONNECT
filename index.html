@@ -1,0 +1,1595 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CONNECT · Lar Plásticos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,400..600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+#configPanel { transform: translateX(100%); transition: transform .3s cubic-bezier(.4,0,.2,1); }
+#configPanel.open { transform: translateX(0) !important; }
+#intro-overlay {
+      position: fixed; inset: 0; z-index: 99999;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(0,0,0,0.85);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      opacity: 0; animation: introFadeIn .4s ease forwards;
+    }
+    @keyframes introFadeIn { to { opacity: 1; } }
+    @keyframes introSlideUp {
+      from { opacity:0; transform: translateY(28px) scale(.97); }
+      to   { opacity:1; transform: translateY(0)    scale(1); }
+    }
+    @keyframes introFadeOut {
+      from { opacity:1; }
+      to   { opacity:0; pointer-events:none; }
+    }
+    #intro-overlay.closing { animation: introFadeOut .35s ease forwards; }
+
+    .intro-card {
+      position: relative;
+      width: min(390px, calc(100vw - 32px));
+      background: #000;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 32px 80px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.08);
+      animation: introSlideUp .45s cubic-bezier(.22,.68,0,1.2) .1s both;
+    }
+
+    /* reels-style: aspect-ratio 9/16 com max-height */
+    .intro-video-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 9/16;
+      max-height: 65vh;
+      background: #0d1a10;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .intro-video-wrap video {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* gradient overlay sobre o vídeo */
+    .intro-gradient {
+      position: absolute; inset: 0; z-index: 1;
+      background: linear-gradient(to bottom,
+        rgba(0,0,0,0.25) 0%,
+        transparent 35%,
+        transparent 50%,
+        rgba(13,59,34,0.6) 80%,
+        rgba(13,59,34,0.96) 100%
+      );
+      pointer-events: none;
+    }
+
+    /* Play button central — aparece quando pausado */
+    .intro-play-btn {
+      position: absolute; inset: 0; z-index: 2;
+      display: flex; align-items: center; justify-content: center;
+      pointer-events: none;
+      opacity: 0; transition: opacity .2s;
+    }
+    .intro-play-btn.visible { opacity: 1; pointer-events: auto; }
+    .intro-play-circle {
+      width: 64px; height: 64px;
+      background: rgba(0,0,0,0.55);
+      border: 2px solid rgba(255,255,255,0.7);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(4px);
+      transition: transform .15s, background .15s;
+    }
+    .intro-play-btn.visible .intro-play-circle:hover {
+      transform: scale(1.08);
+      background: rgba(39,174,96,0.65);
+    }
+
+    /* botão pular — flutua sobre o vídeo */
+    .intro-skip {
+      position: absolute; top: 14px; right: 14px; z-index: 3;
+      display: flex; align-items: center; gap: 6px;
+      padding: 7px 13px;
+      background: rgba(0,0,0,0.5);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 99px;
+      color: rgba(255,255,255,0.9);
+      font-family: var(--font); font-size: 12px; font-weight: 500;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      transition: background .15s, border-color .15s;
+    }
+    .intro-skip:hover { background: rgba(255,255,255,0.15); border-color: rgba(255,255,255,0.4); }
+    .intro-skip svg { flex-shrink:0; }
+
+    /* controles inferiores flutuando sobre o vídeo */
+    .intro-controls {
+      position: absolute; bottom: 0; left: 0; right: 0; z-index: 3;
+      padding: 14px 16px 18px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+
+    /* linha de progresso */
+    .intro-progress {
+      height: 3px; background: rgba(255,255,255,0.18); border-radius: 99px;
+      overflow: hidden; cursor: pointer;
+    }
+    .intro-progress-fill {
+      height: 100%; background: var(--g300); border-radius: 99px;
+      width: 0%; transition: width .15s linear;
+    }
+
+    /* linha de botões inferiores */
+    .intro-ctrl-row {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .intro-ctrl-btn {
+      width: 34px; height: 34px;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(0,0,0,0.5);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 50%;
+      color: rgba(255,255,255,0.85);
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      transition: background .15s, transform .1s;
+      flex-shrink: 0;
+    }
+    .intro-ctrl-btn:hover { background: rgba(255,255,255,0.18); }
+    .intro-ctrl-btn:active { transform: scale(.92); }
+
+    .intro-logo-row {
+      display: flex; align-items: center; gap: 8px; flex: 1;
+    }
+    .intro-logo-row img { height: 20px; width: auto; filter: brightness(0) invert(1) opacity(.85); }
+    .intro-tagline {
+      font-size: 10px; color: rgba(255,255,255,0.4);
+      font-family: var(--mono); letter-spacing: 1.5px; text-transform: uppercase;
+    }
+
+    .intro-enter-btn {
+      width: 100%;
+      padding: 13px;
+      background: var(--g500);
+      color: #fff;
+      border: none; border-radius: 10px;
+      font-family: var(--font); font-size: 14px; font-weight: 600;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: background .15s, transform .1s;
+      letter-spacing: .2px;
+    }
+    .intro-enter-btn:hover { background: var(--g600); }
+    .intro-enter-btn:active { transform: scale(.98); }
+
+    /* tap-to-play overlay quando vídeo não inicia */
+    .intro-tap-overlay {
+      display: none;
+      position: absolute; inset: 0; z-index: 4;
+      align-items: center; justify-content: center;
+      background: rgba(0,0,0,0.5);
+      cursor: pointer;
+    }
+    .intro-tap-overlay.show { display: flex; }
+    .intro-tap-box {
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      background: rgba(0,0,0,0.6);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 16px; padding: 22px 28px;
+      backdrop-filter: blur(8px);
+    }
+    .intro-tap-box span {
+      color: #fff; font-size: 13px; font-weight: 600;
+      font-family: var(--font); letter-spacing: .3px;
+    }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════
+     WELCOME SCREEN
+══════════════════════════════════ -->
+<div id="welcomeScreen">
+  <div class="wl-wrap">
+    <div class="wl-logo">
+      <img src="/img/logo.png" alt="CONNECT Lar Plásticos">
+    </div>
+    <div class="wl-tagline">Sistema de Integração <span>·</span> Shopee <span>·</span> Ploomes CRM</div>
+
+    <p class="wl-title">Selecione sua unidade</p>
+
+    <div class="wl-stores">
+      <button class="wl-store" onclick="requestStore('rj')">
+        <div class="wl-store-ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        </div>
+        <div class="wl-store-body">
+          <div class="wl-store-name">Rio de Janeiro</div>
+          <div class="wl-store-desc">Cadastro padrão — sem telefone fixo</div>
+          <span class="wl-store-tag tag-rj">RJ · Padrão</span>
+        </div>
+        <svg class="wl-store-arr" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </button>
+
+      <button class="wl-store" onclick="requestStore('ba')">
+        <div class="wl-store-ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        </div>
+        <div class="wl-store-body">
+          <div class="wl-store-name">Bahia</div>
+          <div class="wl-store-desc">Cadastro padrão — sem telefone fixo</div>
+          <span class="wl-store-tag tag-ba">BA · Padrão</span>
+        </div>
+        <svg class="wl-store-arr" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </button>
+
+      <button class="wl-store" onclick="requestStore('sp')">
+        <div class="wl-store-ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg>
+        </div>
+        <div class="wl-store-body">
+          <div class="wl-store-name">São Paulo</div>
+          <div class="wl-store-desc">Inclui telefone fixo (11) 4416-6868 em todos os contatos</div>
+          <span class="wl-store-tag tag-sp">SP · Tel. Fixo</span>
+        </div>
+        <svg class="wl-store-arr" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </button>
+    </div>
+
+    <button class="wl-update" onclick="openUpdateNews()" title="Ver o que mudou">
+      <span class="wl-update-dot"></span>
+      <span>Última atualização: <strong>09/06/2026 às 01:49</strong> · toque para ver o que mudou</span>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg>
+    </button>
+
+    <div class="wl-footer">
+      <span class="wl-footer-dot"></span>
+      CONNECT · Lar Plásticos · Sistema Interno · Uso Restrito
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════
+     SIDEBAR
+══════════════════════════════════ -->
+<aside class="sidebar">
+  <div class="sb-brand">
+    <img src="/img/logo.png" alt="CONNECT">
+    <div class="sb-brand-sub">LAR PLÁSTICOS</div>
+  </div>
+
+  <div class="sb-store" id="sbStore">
+    <span class="sb-store-dot"></span>
+    <div class="sb-store-info">
+      <div class="sb-store-loja">Unidade ativa</div>
+      <div class="sb-store-name" id="sbStoreName">—</div>
+    </div>
+    <span class="sb-store-change" onclick="changeStore()">trocar</span>
+  </div>
+
+  <div class="sb-cta">
+    <button class="sb-cta-btn" onclick="switchTab('import');resetImportHub()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Nova Importação
+    </button>
+  </div>
+
+  <nav class="sb-nav">
+    <div class="sb-section">Operações</div>
+    <button class="nav-item active" onclick="switchTab('import')" id="nav-import">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <span class="lbl">Importações</span>
+      <span class="ndot"></span>
+    </button>
+    <button class="nav-item" onclick="switchTab('update')" id="nav-update">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+      <span class="lbl">Atualização</span>
+      <span class="ndot"></span>
+    </button>
+    <button class="nav-item" onclick="switchTab('busca')" id="nav-busca">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span class="lbl">Buscar Contato</span>
+      <span class="ndot"></span>
+    </button>
+    <div class="sb-section">Relatórios</div>
+    <button class="nav-item" onclick="switchTab('dashboard')" id="nav-dashboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="lbl">Dashboard</span>
+      <span class="ndot"></span>
+    </button>
+    <button class="nav-item" onclick="switchTab('logs')" id="nav-logs">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <span class="lbl">Histórico</span>
+      <span class="ndot"></span>
+    </button>
+  </nav>
+
+  <div class="sb-footer">
+    <span class="sb-footer-dot" style="width:5px;height:5px;border-radius:50%;background:var(--brand);box-shadow:0 0 5px var(--brand);animation:pulse 2.5s ease-in-out infinite;flex-shrink:0;display:inline-block"></span>
+    <span>v2.3 · Ploomes API</span>
+    <button class="theme-btn" onclick="toggleTheme()" title="Alternar tema">
+      <svg id="ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+      <svg id="ico-light" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+    </button>
+  </div>
+</aside>
+
+<!-- ══════════════════════════════════
+     MAIN
+══════════════════════════════════ -->
+<main class="main">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-title" id="topbar-title">Importações</div>
+      <div class="topbar-bc" id="topbar-sub">Shopee → Ploomes CRM</div>
+    </div>
+    <div class="topbar-right">
+      <!-- Dry Run badge -->
+      <span id="dryRunBadge" style="display:none;font-size:10px;font-weight:700;padding:3px 10px;border-radius:20px;background:rgba(245,158,11,.15);color:#F59E0B;border:1px solid rgba(245,158,11,.3);letter-spacing:.4px">DRY RUN</span>
+      <!-- Dry Run toggle -->
+      <label class="topbar-btn" title="Dry Run — valida sem criar nada" style="display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;padding:6px 10px">
+        <input type="checkbox" id="dryRunToggle" onchange="toggleDryRun(this)" style="accent-color:var(--brand);width:14px;height:14px">
+        <span style="font-size:11px;color:var(--text2)">Dry Run</span>
+      </label>
+      <!-- Config panel button -->
+      <button class="topbar-btn" onclick="openConfigPanel()" title="Configurações de IDs de negócio">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 010 14.14M4.93 4.93a10 10 0 000 14.14"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
+      </button>
+      <button class="topbar-btn" onclick="openFieldRef()" id="btnFieldRef" title="De onde vem cada campo do cliente e do pedido">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>
+        Campos
+      </button>
+      <button class="topbar-btn" onclick="startTour()" id="tour-trigger-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        Tour
+      </button>
+      <div class="api-badge"><span class="api-dot"></span>API Conectada</div>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- ══ TAB: IMPORTAÇÃO ══ -->
+    <div class="tab-panel active" id="tab-import">
+
+      <!-- Hub de escolha -->
+      <div id="importHub">
+        <div class="page-header">
+          <div class="page-title">Nova <em>Importação</em></div>
+          <div class="page-sub">Selecione o tipo de operação para começar</div>
+        </div>
+
+        <div class="itype-grid">
+          <button class="itype-card" onclick="openSourceModal()" id="itype-clientes">
+            <span class="itype-badge">Shopee / ML / VTEX → CRM</span>
+            <div class="itype-ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+            </div>
+            <div class="itype-name">Clientes</div>
+            <div class="itype-desc">Importar contatos da Shopee para o Ploomes com validação de CPF e endereço</div>
+          </button>
+
+          <button class="itype-card" onclick="openOrdersSourceModal()" id="itype-pedidos">
+            <span class="itype-badge">Shopee / VTEX → CRM</span>
+            <div class="itype-ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+            </div>
+            <div class="itype-name">Pedidos</div>
+            <div class="itype-desc">Importar pedidos com itens, comissões, DIFAL e cupons de desconto</div>
+          </button>
+
+          <button class="itype-card" onclick="selectImportType('enderecos')" id="itype-enderecos">
+            <span class="itype-badge">Atualização</span>
+            <div class="itype-ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            </div>
+            <div class="itype-name">Endereços</div>
+            <div class="itype-desc">Atualizar endereços em massa via planilha exportada da Shopee</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- ── SEÇÃO: CLIENTES ── -->
+      <div id="section-clientes" style="display:none">
+        <div class="page-header" style="display:flex;align-items:center;gap:12px;margin-bottom:18px">
+          <button class="btn btn-ghost btn-sm" onclick="resetImportHub()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+            Voltar
+          </button>
+          <div>
+            <div class="page-title" style="font-size:16px">Importação de <em>Clientes</em></div>
+            <div class="page-sub" id="clientsSectionSub">Shopee → Ploomes CRM</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Carregar Planilha
+          </div>
+          <div class="dropzone" id="dropzone">
+            <input type="file" accept=".xlsx,.xls,.csv" id="fileInput" onchange="handleFile(event)">
+            <div class="dz-icon"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="M9 15l3 3 3-3"/></svg></div>
+            <div class="dz-summary" id="dropzoneFileSummary">—</div>
+            <h3>Arraste a planilha aqui</h3>
+            <p id="clientsDropzoneHint">Exportação .xlsx da Shopee (pré-visualização das 50 primeiras linhas)</p>
+            <button type="button" class="btn-browse" id="btnBrowse" onclick="document.getElementById('fileInput').click()">Escolher arquivo</button>
+            <button type="button" class="btn-swap" id="btnSwap" style="display:none" onclick="document.getElementById('fileInput').click()">Trocar arquivo</button>
+          </div>
+          <div class="file-chosen" id="fileChosen">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <div><div class="file-chosen-name" id="fileName">—</div><div class="file-chosen-size" id="fileSize">—</div></div>
+            <button type="button" class="file-chosen-remove" onclick="removeFile()" title="Remover">×</button>
+          </div>
+        </div>
+
+        <div class="card" id="previewCard" style="display:none">
+          <div class="card-title">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            Pré-visualização
+          </div>
+          <div class="stats-grid" id="previewStats"></div>
+          <p class="table-scroll-hint">Deslize para ver mais colunas</p>
+          <div class="table-wrap"><table><thead id="previewHead"></thead><tbody id="previewBody"></tbody></table></div>
+          <div class="pagination" id="previewPagination"></div>
+          <div class="action-row">
+            <button class="btn btn-primary" id="btnImport" onclick="openConfirmModal()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+              Importar para Ploomes
+            </button>
+            <button class="btn btn-ghost btn-sm" onclick="removeFile()">Cancelar</button>
+          </div>
+        </div>
+
+        <div class="card" id="importLogCard" style="display:none">
+          <div class="card-title">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Execução
+            <span id="importStatus" class="badge badge-gray ctbadge"></span>
+          </div>
+          <div class="progress-wrap" id="progressWrap">
+            <div class="progress-label"><span id="progressLabel">Aguardando...</span><span id="progressPct">0%</span></div>
+            <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+            <div class="eta-label" id="progressEta"></div>
+          </div>
+          <div class="log-toolbar">
+            <button type="button" class="btn btn-abort btn-sm" id="btnAbortImport" onclick="abortImport()" style="display:none">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>Cancelar
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="copyLog('logTerminal')">Copiar log</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnExportLog" onclick="exportLog('logTerminal','importacao')" style="display:none">Exportar log</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnExportCsv" onclick="exportResultCsv('import')" style="display:none">Exportar CSV</button>
+          </div>
+          <div class="log-terminal" id="logTerminal" role="log"><div class="log-line"><span class="log-dim">Aguardando início da importação...</span></div></div>
+          <div class="stats-grid" id="resultStats" style="margin-top:16px;display:none"></div>
+        </div>
+      </div><!-- /section-clientes -->
+
+      <!-- ── SEÇÃO: VTEX ── -->
+      <div id="section-vtex" style="display:none">
+        <div class="page-header" style="display:flex;align-items:center;gap:12px;margin-bottom:18px">
+          <button class="btn btn-ghost btn-sm" onclick="resetImportHub()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+            Voltar
+          </button>
+          <div>
+            <div class="page-title" style="font-size:16px">Importação <em>VTEX</em> → Ploomes</div>
+            <div class="page-sub">Clientes com pedidos após 31/03/2026 · Apenas SP</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-title">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            Como funciona
+          </div>
+          <div style="font-size:13px;color:var(--text2);line-height:1.7;margin-top:8px">
+            <strong style="color:var(--text)">1.</strong> Busca todos os pedidos da VTEX criados após <strong style="color:var(--brand)">31/03/2026</strong><br>
+            <strong style="color:var(--text)">2.</strong> Extrai o cliente de cada pedido (CPF/CNPJ, nome, endereço)<br>
+            <strong style="color:var(--text)">3.</strong> Verifica no Ploomes se o documento já está cadastrado<br>
+            <strong style="color:var(--text)">4.</strong> Cria apenas os contatos novos · PF → TypeId 2 · PJ → TypeId 1
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-title">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg>
+            Conta VTEX
+          </div>
+          <div style="display:flex;gap:24px;margin-top:10px;flex-wrap:wrap">
+            <div>
+              <div style="font-size:11px;color:var(--text3);margin-bottom:3px;font-family:'DM Mono',monospace">ACCOUNT</div>
+              <div style="font-size:13px;color:var(--text);font-weight:600">larplasticos.myvtex.com</div>
+            </div>
+            <div>
+              <div style="font-size:11px;color:var(--text3);margin-bottom:3px;font-family:'DM Mono',monospace">CORTE</div>
+              <div style="font-size:13px;color:var(--brand);font-weight:600">após 31/03/2026</div>
+            </div>
+            <div>
+              <div style="font-size:11px;color:var(--text3);margin-bottom:3px;font-family:'DM Mono',monospace">LOJA</div>
+              <div style="font-size:13px;color:var(--text);font-weight:600">São Paulo · SP</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Progress bar -->
+        <div class="progress-wrap" id="vtexProgressWrap">
+          <div class="progress-bar"><div class="progress-fill" id="vtexProgressFill"></div></div>
+          <div class="progress-label" id="vtexProgressLabel">Iniciando…</div>
+        </div>
+
+        <!-- Terminal -->
+        <div class="terminal" id="vtexTerminal"></div>
+
+        <!-- Ações -->
+        <div style="display:flex;gap:10px;margin-top:14px;align-items:center">
+          <button class="btn btn-primary" id="vtexBtnStart" onclick="runVtexImport()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Iniciar Importação VTEX
+          </button>
+          <button class="btn btn-ghost btn-sm" id="vtexBtnStop" style="display:none;color:#f87171;border-color:#f87171" onclick="stopVtexImport()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+            Parar
+          </button>
+        </div>
+      </div><!-- /section-vtex -->
+
+      <!-- ── SEÇÃO: PEDIDOS ── -->
+      <div id="section-pedidos" style="display:none">
+        <div class="page-header" style="display:flex;align-items:center;gap:12px;margin-bottom:18px">
+          <button class="btn btn-ghost btn-sm" onclick="resetImportHub()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Voltar
+          </button>
+          <div>
+            <div class="page-title" style="font-size:16px">Importação de <em>Pedidos</em></div>
+            <div class="page-sub" id="ordersSectionSub">Shopee → Ploomes CRM</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+            Carregar Planilha de Pedidos
+          </div>
+          <p style="font-size:12px;color:var(--text3);margin-bottom:14px;font-family:'DM Mono',monospace;line-height:1.6">
+            Colunas necessárias: <strong style="color:var(--brand)">ID do pedido · CPF · SKU · Produto · Quantidade · Preço · Comissão bruta · Taxa de serviço</strong>
+          </p>
+          <div class="dropzone" id="ordersDropzone">
+            <input type="file" accept=".xlsx,.xls,.csv" id="ordersFileInput" onchange="handleOrdersFile(event)">
+            <div class="dz-icon"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg></div>
+            <div class="dz-summary" id="ordersDropzoneFileSummary">—</div>
+            <h3>Arraste a planilha de pedidos aqui</h3>
+            <p id="ordersDropzoneHint">Exportação padrão Shopee (.xlsx)</p>
+            <button type="button" class="btn-browse" id="ordersBtnBrowse" onclick="document.getElementById('ordersFileInput').click()">Escolher arquivo</button>
+            <button type="button" class="btn-swap" id="ordersBtnSwap" style="display:none" onclick="document.getElementById('ordersFileInput').click()">Trocar arquivo</button>
+          </div>
+          <div class="file-chosen" id="ordersFileChosen">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <div><div class="file-chosen-name" id="ordersFileName">—</div><div class="file-chosen-size" id="ordersFileSize">—</div></div>
+            <button type="button" class="file-chosen-remove" onclick="removeOrdersFile()" title="Remover">×</button>
+          </div>
+        </div>
+
+        <div class="card" id="ordersPreviewCard" style="display:none">
+          <div class="card-title">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+            Validação e Seleção de Pedidos
+          </div>
+          <div class="stats-grid" id="ordersPreviewStats"></div>
+          <div class="val-progress-bar-wrap" id="valProgressWrap">
+            <div class="val-progress-label" id="valProgressLabel">Verificando contatos e produtos na API…</div>
+            <div class="val-progress-inline"><div class="val-progress-inline-fill" id="valProgressFill"></div></div>
+          </div>
+          <div class="val-toolbar">
+            <div class="val-toolbar-left">
+              <input class="val-search" id="valSearch" type="text" placeholder="Buscar pedido ou CPF…" oninput="applyValFilters()">
+              <button class="val-filter-btn active-all" id="vfAll" onclick="setValFilter('all')">Todos</button>
+              <button class="val-filter-btn" id="vfOk" onclick="setValFilter('ok')"><span id="vfOkCount">0</span> OK</button>
+              <button class="val-filter-btn" id="vfWarn" onclick="setValFilter('warn')"><span id="vfWarnCount">0</span> Aviso</button>
+              <button class="val-filter-btn" id="vfErr" onclick="setValFilter('err')"><span id="vfErrCount">0</span> Erro</button>
+            </div>
+            <button class="val-select-all" id="btnSelectAll" onclick="toggleSelectAll()">
+              <span class="vcheck checked" id="selectAllCheck"></span>
+              <span id="selectAllLabel">Desmarcar todos</span>
+            </button>
+          </div>
+          <div class="val-table-wrap">
+            <table class="val-table">
+              <thead><tr><th></th><th>ID do Pedido</th><th>CPF</th><th>Status</th><th>Itens</th><th>Total (R$)</th><th>Desp. (R$)</th><th>Detalhes</th></tr></thead>
+              <tbody id="ordersValBody"></tbody>
+            </table>
+          </div>
+          <div class="val-action-bar">
+            <span class="val-sel-info" id="valSelInfo"><strong id="valSelCount">0</strong> pedido(s) selecionado(s)</span>
+            <button class="btn btn-ghost btn-sm" onclick="removeOrdersFile()">Cancelar</button>
+            <button class="btn btn-primary" id="btnImportOrders" onclick="openOrdersConfirmModal()" disabled>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+              Importar Selecionados
+            </button>
+          </div>
+        </div>
+
+        <div class="card" id="ordersLogCard" style="display:none">
+          <div class="card-title">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Execução — Pedidos
+            <span id="ordersImportStatus" class="badge badge-gray ctbadge"></span>
+          </div>
+          <div class="progress-wrap" id="ordersProgressWrap">
+            <div class="progress-label"><span id="ordersProgressLabel">Aguardando...</span><span id="ordersProgressPct">0%</span></div>
+            <div class="progress-bar"><div class="progress-fill" id="ordersProgressFill"></div></div>
+            <div class="eta-label" id="ordersProgressEta"></div>
+          </div>
+          <div class="log-toolbar">
+            <button type="button" class="btn btn-abort btn-sm" id="btnAbortOrders" onclick="abortOrders()" style="display:none">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>Cancelar
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="copyLog('ordersLogTerminal')">Copiar log</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnExportOrdersLog" onclick="exportLog('ordersLogTerminal','pedidos')" style="display:none">Exportar log</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnExportOrdersCsv" onclick="exportResultCsv('orders')" style="display:none">Exportar CSV</button>
+          </div>
+          <div class="log-terminal" id="ordersLogTerminal" role="log"><div class="log-line"><span class="log-dim">Aguardando início da importação de pedidos...</span></div></div>
+          <div class="stats-grid" id="ordersResultStats" style="margin-top:16px;display:none"></div>
+        </div>
+      </div><!-- /section-pedidos -->
+
+      <!-- ── SEÇÃO: ENDEREÇOS ── -->
+      <div id="section-enderecos" style="display:none">
+        <div class="page-header" style="display:flex;align-items:center;gap:12px;margin-bottom:18px">
+          <button class="btn btn-ghost btn-sm" onclick="resetImportHub()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Voltar
+          </button>
+          <div>
+            <div class="page-title" style="font-size:16px">Atualização de <em>Endereços</em></div>
+            <div class="page-sub">Via planilha Shopee</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            Carregar Planilha de Endereços
+          </div>
+          <p style="font-size:12px;color:var(--text3);margin-bottom:14px;font-family:'DM Mono',monospace">
+            Colunas: <strong style="color:var(--brand)">CPF do Comprador</strong> e <strong style="color:var(--brand)">Endereço de entrega</strong>. Atualiza: Rua, Número e Complemento.
+          </p>
+          <div class="dropzone" id="updateDropzone" style="padding:36px 24px">
+            <input type="file" accept=".xlsx,.xls,.csv" id="updateFileInput" onchange="handleUpdateFile(event)">
+            <div class="dz-icon"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="M9 15l3 3 3-3"/></svg></div>
+            <div class="dz-summary" id="updateDropzoneFileSummary">—</div>
+            <h3>Arraste a planilha aqui</h3>
+            <p>Exportação padrão da Shopee (.xlsx)</p>
+            <button type="button" class="btn-browse" onclick="document.getElementById('updateFileInput').click()">Escolher arquivo</button>
+            <button type="button" class="btn-swap" id="updateBtnSwap" style="display:none" onclick="document.getElementById('updateFileInput').click()">Trocar arquivo</button>
+          </div>
+        </div>
+        <div class="card" id="updatePlanilhaPreviewCard" style="display:none">
+          <div class="card-title">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            Pré-visualização — Endereços
+          </div>
+          <div class="stats-grid" id="updatePlanilhaStats" style="grid-template-columns:repeat(3,1fr)"></div>
+          <div class="table-wrap" style="max-height:280px;margin-top:4px">
+            <table><thead><tr><th>#</th><th>CPF</th><th>Rua</th><th>Número</th><th>Complemento</th><th>Endereço original</th></tr></thead><tbody id="updatePlanilhaBody"></tbody></table>
+          </div>
+          <div class="action-row">
+            <button class="btn btn-primary" id="btnRunPlanilhaUpdate" onclick="runPlanilhaUpdate()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+              Atualizar Endereços no Ploomes
+            </button>
+            <button class="btn btn-ghost btn-sm" onclick="clearUpdatePlanilha()">Cancelar</button>
+          </div>
+        </div>
+      </div><!-- /section-enderecos -->
+
+    </div><!-- /tab-import -->
+
+    <!-- ══ TAB: ATUALIZAÇÃO ══ -->
+    <div class="tab-panel" id="tab-update">
+      <div class="page-header">
+        <div class="page-title">Atualização <em>em Massa</em></div>
+        <div class="page-sub">Edite campos de vários contatos ao mesmo tempo via CPF ou CNPJ</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M4.93 19.07l1.41-1.41M19.07 19.07l-1.41-1.41M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
+          CNPJs / CPFs para Atualizar
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="tagInput">Cole os documentos (um por linha ou separados por vírgula)</label>
+          <div class="tag-input-wrap" id="tagWrap" onclick="document.getElementById('tagInput').focus()">
+            <input class="tag-input" id="tagInput" placeholder="Digite um CNPJ ou CPF e pressione Enter…" onkeydown="handleTagInput(event)" onpaste="handleTagPaste(event)">
+          </div>
+          <span class="form-hint" id="cnpjCount">0 documentos adicionados.</span>
+        </div>
+      </div>
+
+      <div class="card" id="fieldsCard">
+        <div class="card-title">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          Campos a Atualizar
+        </div>
+        <div class="fields-grid">
+          <label class="field-toggle sp-only" id="toggle-phone" onclick="toggleField(this,'phone')" style="display:none"><div class="field-check"></div><span>Telefone</span></label>
+          <label class="field-toggle" onclick="toggleField(this,'email_nfe')"><div class="field-check"></div><span>E-mails NF-e</span></label>
+          <label class="field-toggle" onclick="toggleField(this,'owner')"><div class="field-check"></div><span>Responsável</span></label>
+          <label class="field-toggle" onclick="toggleField(this,'address')"><div class="field-check"></div><span>Endereço</span></label>
+          <label class="field-toggle" onclick="toggleField(this,'ie')"><div class="field-check"></div><span>Insc. Estadual</span></label>
+          <label class="field-toggle" onclick="toggleField(this,'status')"><div class="field-check"></div><span>Status</span></label>
+        </div>
+        <div id="input-phone" class="field-input-row sp-only" style="display:none"><label>Telefone</label><input type="text" id="val-phone" placeholder="1144166868" value="1144166868"></div>
+        <div id="input-email_nfe" class="field-input-row"><label>E-mails NF-e</label><input type="text" id="val-email_nfe" placeholder="email@empresa.com"></div>
+        <div id="input-owner" class="field-input-row"><label>Owner ID</label><input type="text" id="val-owner" placeholder="120000664"></div>
+        <div id="input-address" class="field-input-row"><label>Endereço</label><input type="text" id="val-address" placeholder="Rua, Número, Complemento"></div>
+        <div id="input-ie" class="field-input-row"><label>Insc. Estadual</label><input type="text" id="val-ie" placeholder="ISENTO" value="ISENTO"></div>
+        <div id="input-status" class="field-input-row"><label>Status ID</label><input type="text" id="val-status" placeholder="1"></div>
+        <div class="update-summary-bar" id="updateSummaryBar"><span id="updateSummaryText"></span></div>
+        <div class="action-row">
+          <button class="btn btn-primary" id="btnUpdate" onclick="runUpdate()" disabled>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+            Executar Atualização
+          </button>
+          <span id="updateSelCount" style="font-size:12px;color:var(--text3)">Selecione ao menos 1 campo e adicione documentos</span>
+        </div>
+      </div>
+
+      <div class="card" id="updateLogCard" style="display:none">
+        <div class="card-title">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          Log de Atualização
+        </div>
+        <div class="progress-wrap" id="updateProgressWrap">
+          <div class="progress-label"><span id="updateProgressLabel">Processando...</span><span id="updateProgressPct">0%</span></div>
+          <div class="progress-bar"><div class="progress-fill" id="updateProgressFill"></div></div>
+        </div>
+        <div class="log-toolbar"><button type="button" class="btn btn-ghost btn-sm" onclick="copyLog('updateLogTerminal')">Copiar log</button></div>
+        <div class="log-terminal" id="updateLogTerminal" role="log"></div>
+        <div class="stats-grid" id="updateResultStats" style="margin-top:16px;display:none"></div>
+      </div>
+    </div><!-- /tab-update -->
+
+    <!-- ══ TAB: HISTÓRICO ══ -->
+    <div class="tab-panel" id="tab-logs">
+      <div class="page-header">
+        <div class="page-title"><em>Histórico</em> de Execuções</div>
+        <div class="page-sub">Últimas importações e atualizações realizadas</div>
+      </div>
+      <div class="card">
+        <div id="historyList">
+          <div class="empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <p>Nenhuma execução ainda</p>
+            <p>Use Nova Importação ou Atualização para começar.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ══ TAB: DASHBOARD ══ -->
+    <div class="tab-panel" id="tab-dashboard">
+      <div class="page-header">
+        <div class="page-title"><em>Dashboard</em> Operacional</div>
+        <div class="page-sub">Visão geral das importações e métricas de desempenho</div>
+      </div>
+      <div id="dashContent"></div>
+    </div>
+
+    <!-- ══ TAB: BUSCA ══ -->
+    <div class="tab-panel" id="tab-busca">
+      <div class="page-header">
+        <div class="page-title"><em>Buscar</em> Contato</div>
+        <div class="page-sub">Consulte e edite contatos diretamente no Ploomes CRM</div>
+      </div>
+      <div class="card" style="margin-bottom:20px">
+        <div style="display:flex;gap:10px;align-items:center">
+          <div style="position:relative;flex:1">
+            <svg style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text3);pointer-events:none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="buscaInput" placeholder="CPF, CNPJ ou nome do contato…" style="width:100%;padding:10px 14px 10px 38px;border-radius:9px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-size:13.5px;outline:none;box-sizing:border-box;transition:border-color .2s" onfocus="this.style.borderColor='var(--brand)'" onblur="this.style.borderColor='var(--border)'">
+          </div>
+          <button class="btn btn-primary" onclick="runBusca()" style="white-space:nowrap">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            Buscar
+          </button>
+        </div>
+        <div style="margin-top:8px;font-size:11.5px;color:var(--text3)">
+          Digite um CPF (11 dígitos), CNPJ (14 dígitos) ou parte do nome. Pressione Enter para buscar.
+        </div>
+      </div>
+      <div id="buscaLoading" style="display:none;align-items:center;justify-content:center;gap:10px;padding:40px;color:var(--text3)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+        Buscando no Ploomes…
+      </div>
+      <div id="buscaEmpty" style="display:none;flex-direction:column;align-items:center;justify-content:center;padding:48px;color:var(--text3);gap:10px">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <p style="margin:0;font-size:14px;color:var(--text2)">Nenhum contato encontrado</p>
+        <p style="margin:0;font-size:12px">Tente outro CPF, CNPJ ou nome</p>
+      </div>
+      <div id="buscaResult" style="display:none"></div>
+    </div>
+
+  </div><!-- /content -->
+</main>
+
+<!-- ══ MODAL PEDIDOS ══ -->
+<div class="modal-overlay" id="ordersConfirmModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-eyebrow">POST · api2.ploomes.com/Orders</div>
+        <div class="modal-title">Revisar Importação de Pedidos</div>
+        <div class="modal-sub">Confirme antes de enviar ao CRM</div>
+      </div>
+      <button type="button" class="modal-close" onclick="closeOrdersConfirmModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="modal-summary-line" id="ordersModalSummary"></p>
+      <div class="modal-grid" id="ordersModalStats"></div>
+      <div class="modal-pipeline">
+        <div class="pipeline-header">Pipeline de execução</div>
+        <div class="pipeline-item"><div class="pipeline-dot"></div><span class="pipeline-key">contact.lookup</span><span class="pipeline-val">CPF → ContactId (cache)</span></div>
+        <div class="pipeline-item"><div class="pipeline-dot"></div><span class="pipeline-key">product.lookup</span><span class="pipeline-val">SKU principal → ref → nome (cache)</span></div>
+        <div class="pipeline-item"><div class="pipeline-dot"></div><span class="pipeline-key">order.grouping</span><span class="pipeline-val">Linhas agrupadas por ID do pedido</span></div>
+        <div class="pipeline-item"><div class="pipeline-dot"></div><span class="pipeline-key">despesas_comer</span><span class="pipeline-val">Comissão bruta + taxa de serviço</span></div>
+        <div class="pipeline-item"><div class="pipeline-dot"></div><span class="pipeline-key">other_properties</span><span class="pipeline-val">11 campos fixos</span></div>
+        <div class="pipeline-item"><div class="pipeline-dot"></div><span class="pipeline-key">rate_limit.pause</span><span class="pipeline-val">250 ms entre pedidos</span></div>
+      </div>
+      <div class="modal-actions">
+        <span class="modal-actions-note">Esta ação não pode ser desfeita.</span>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="closeOrdersConfirmModal()">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="ordersModalBtnStart" onclick="startOrdersImport()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          Iniciar Importação
+        </button>
+      </div>
+      <div class="confirm-input-wrap" id="ordersConfirmInputWrap" style="display:none">
+        <p>Lote grande detectado (&gt;100 pedidos). Digite <strong>CONFIRMAR</strong> para liberar o botão:</p>
+        <input type="text" id="ordersConfirmTextInput" placeholder="CONFIRMAR" oninput="checkConfirmText(this,'ordersModalBtnStart')">
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL CLIENTES ══ -->
+<!-- ── INTRO MODAL ──────────────────────────────────────────────────── -->
+<div id="intro-overlay" style="display:none">
+  <div class="intro-card">
+    <div class="intro-video-wrap" id="intro-video-wrap">
+
+      <video id="intro-video"
+        src="https://steady-puppy-ac2447.netlify.app/intro.mp4"
+        playsinline muted preload="auto"></video>
+
+      <!-- Gradient overlay (non-interactive) -->
+      <div class="intro-gradient"></div>
+
+      <!-- Botão play central — visível quando pausado ou não iniciado -->
+      <div class="intro-play-btn visible" id="intro-play-btn">
+        <div class="intro-play-circle" id="intro-play-circle">
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+            <path d="M7 4.5L18 11L7 17.5V4.5Z" fill="white"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Tap-to-play overlay (fallback se vídeo não carregar ainda) -->
+      <div class="intro-tap-overlay" id="intro-tap">
+        <div class="intro-tap-box">
+          <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+            <path d="M4 11H9L16 5V27L9 21H4V11Z" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M22 10C24 12 25 14 25 16C25 18 24 20 22 22" stroke="white" stroke-width="2" stroke-linecap="round"/>
+            <path d="M26 6C29 9 31 12.4 31 16C31 19.6 29 23 26 26" stroke="white" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span>Toque para reproduzir</span>
+        </div>
+      </div>
+
+      <!-- Botão pular -->
+      <button class="intro-skip" onclick="closeIntro()">
+        <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
+          <path d="M2 2L9 5.5L2 9V2Z" fill="currentColor"/>
+          <line x1="9.5" y1="2" x2="9.5" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        Pular introdução
+      </button>
+
+      <!-- Controles inferiores -->
+      <div class="intro-controls">
+        <div class="intro-progress" id="intro-progress-bar">
+          <div class="intro-progress-fill" id="intro-prog-fill"></div>
+        </div>
+        <div class="intro-ctrl-row">
+          <!-- Play/Pause -->
+          <button class="intro-ctrl-btn" id="intro-playpause-btn" title="Play/Pause" onclick="introTogglePlay()">
+            <svg id="ctrl-icon-play" width="14" height="14" viewBox="0 0 14 14" fill="none">
+              <path d="M3 1.5L12.5 7L3 12.5V1.5Z" fill="currentColor"/>
+            </svg>
+            <svg id="ctrl-icon-pause" width="14" height="14" viewBox="0 0 14 14" fill="none" style="display:none">
+              <rect x="2.5" y="1.5" width="3" height="11" rx="1" fill="currentColor"/>
+              <rect x="8.5" y="1.5" width="3" height="11" rx="1" fill="currentColor"/>
+            </svg>
+          </button>
+          <!-- Mute/Unmute -->
+          <button class="intro-ctrl-btn" id="intro-mute-btn" title="Som" onclick="toggleIntroMute()">
+            <svg id="mute-icon-off" width="15" height="15" viewBox="0 0 15 15" fill="none" style="display:none">
+              <path d="M2 5.5H4.5L7.5 3V12L4.5 9.5H2V5.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+              <path d="M10 5.5C10.8 6.3 11.2 6.9 11.2 7.5C11.2 8.1 10.8 8.7 10 9.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+              <path d="M12 3.5C13.2 4.7 14 6 14 7.5C14 9 13.2 10.3 12 11.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+            </svg>
+            <svg id="mute-icon-on" width="15" height="15" viewBox="0 0 15 15" fill="none">
+              <path d="M2 5.5H4.5L7.5 3V12L4.5 9.5H2V5.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+              <path d="M10 5.5L13 9.5M13 5.5L10 9.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <!-- Logo + tagline -->
+          <div class="intro-logo-row" style="margin-left:4px">
+            <img src="https://steady-puppy-ac2447.netlify.app/connect.png" alt="Connect">
+            <span class="intro-tagline">Ploomes × Neppo</span>
+          </div>
+        </div>
+        <button class="intro-enter-btn" onclick="closeIntro()">
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+            <path d="M13 1.5L6.5 8M13 1.5L9.5 13L6.5 8L1.5 5L13 1.5Z" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Entrar no Connect
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════
+     MODAL: AUTENTICAÇÃO POR LOJA
+══════════════════════════════════ -->
+<div class="modal-overlay" id="authModal">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-header">
+      <div>
+        <div class="modal-eyebrow">Acesso restrito</div>
+        <div class="modal-title" id="authModalTitle">Autenticação</div>
+        <div class="modal-sub">Digite a senha da sua unidade</div>
+      </div>
+      <button type="button" class="modal-close" onclick="closePasswordModal()">×</button>
+    </div>
+    <div class="modal-body" style="padding:20px 24px 24px">
+      <div style="margin-bottom:14px">
+        <label style="font-size:12px;color:var(--text2);display:block;margin-bottom:6px">Senha</label>
+        <input type="password" id="authPasswordInput" placeholder="••••••••"
+          style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font-size:14px;outline:none">
+      </div>
+      <div id="authModalError" style="display:none;font-size:12px;color:var(--danger);background:rgba(255,79,79,.08);border:1px solid rgba(255,79,79,.2);border-radius:6px;padding:8px 10px;margin-bottom:12px">
+        Senha incorreta. Tente novamente.
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="closePasswordModal()">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="authModalBtn" onclick="confirmPasswordModal()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          Entrar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-eyebrow">POST · api2-s13-app.ploomes.com/Contacts</div>
+        <div class="modal-title">Revisar Importação de Clientes</div>
+        <div class="modal-sub">Confirme antes de enviar ao CRM</div>
+      </div>
+      <button type="button" class="modal-close" id="modalClose" onclick="closeConfirmModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="modal-summary-line" id="modalSummary"></p>
+      <div class="modal-grid" id="modalStats"></div>
+      <div class="modal-pipeline">
+        <div class="pipeline-header">Pipeline de execução</div>
+        <div class="pipeline-item"><div class="pipeline-dot"></div><span class="pipeline-key">cpf.validation</span><span class="pipeline-val">Dígitos verificadores validados</span></div>
+        <div class="pipeline-item"><div class="pipeline-dot"></div><span class="pipeline-key">dedup.strategy</span><span class="pipeline-val">CPF (somente)</span></div>
+        <div class="pipeline-item"><div class="pipeline-dot"></div><span class="pipeline-key">address.parser</span><span class="pipeline-val">Logradouro · Número · Complemento</span></div>
+        <div class="pipeline-item"><div class="pipeline-dot"></div><span class="pipeline-key">email_nfe.other_properties</span><span class="pipeline-val" id="pipeline-email-val">via OtherProperties · 5 destinatários NF-e</span></div>
+        <div class="pipeline-item"><div class="pipeline-dot"></div><span class="pipeline-key">other_properties</span><span class="pipeline-val">11 campos padrão Lar Plásticos</span></div>
+        <div class="pipeline-item sp-only" id="pipeline-phone" style="display:none"><div class="pipeline-dot"></div><span class="pipeline-key">phone.override</span><span class="pipeline-val">(11) 4416-6868 — fixo para todos</span></div>
+        <div class="pipeline-item"><div class="pipeline-dot"></div><span class="pipeline-key">rate_limit.pause</span><span class="pipeline-val">350 ms entre requisições</span></div>
+      </div>
+      <div class="modal-actions">
+        <span class="modal-actions-note">Esta ação não pode ser desfeita.</span>
+        <button type="button" class="btn btn-ghost btn-sm" id="modalBtnCancel" onclick="closeConfirmModal()">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="modalBtnStart" onclick="startImport()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          Iniciar Importação
+        </button>
+      </div>
+      <div class="confirm-input-wrap" id="confirmInputWrap" style="display:none">
+        <p>Lote grande detectado (&gt;100 registros). Digite <strong>CONFIRMAR</strong> para liberar o botão:</p>
+        <input type="text" id="confirmTextInput" placeholder="CONFIRMAR" oninput="checkConfirmText(this,'modalBtnStart')">
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ TOUR ══ -->
+<!-- ══════════════════════════════════
+     MODAL: ESCOLHA DE ORIGEM (Shopee vs VTEX)
+══════════════════════════════════ -->
+<!-- ══ MODAL: Seleção de pedidos VTEX (paginado) ══ -->
+<div class="modal-overlay" id="vtexOrdersPickerModal">
+  <div class="modal" style="max-width:920px;width:calc(100vw - 32px)">
+    <div class="modal-header">
+      <div>
+        <div class="modal-eyebrow">VTEX · larplasticos</div>
+        <div class="modal-title">Selecionar pedidos para importar</div>
+        <div class="modal-sub" id="vtexPickerSub">Pedidos após a data de corte · Owner 40057493</div>
+      </div>
+      <button type="button" class="modal-close" onclick="closeVtexOrdersPickerModal()">×</button>
+    </div>
+    <div class="modal-body" style="padding:16px 24px 20px">
+      <div id="vtexPickerLoading" style="display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:48px 20px;color:var(--text3)">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+        <span id="vtexPickerLoadingLabel">Buscando pedidos na VTEX…</span>
+      </div>
+      <div id="vtexPickerContent" style="display:none">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+          <div style="font-size:12px;color:var(--text2);font-family:'DM Mono',monospace" id="vtexPickerCount">—</div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-ghost btn-sm" id="vtexPickerSelectPage" onclick="vtexPickerTogglePageAll()">Selecionar página</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="vtexPickerClearSelection()">Limpar seleção</button>
+          </div>
+        </div>
+        <div class="val-table-wrap" style="max-height:420px">
+          <table class="val-table">
+            <thead>
+              <tr>
+                <th style="width:36px"></th>
+                <th>Pedido VTEX</th>
+                <th>Data</th>
+                <th>Cliente</th>
+                <th>Status</th>
+                <th style="text-align:right">Total (R$)</th>
+              </tr>
+            </thead>
+            <tbody id="vtexPickerBody"></tbody>
+          </table>
+        </div>
+        <div class="pagination" id="vtexPickerPagination" style="margin-top:14px"></div>
+      </div>
+      <div class="modal-actions" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border)">
+        <span class="modal-actions-note" id="vtexPickerSelNote"><strong id="vtexPickerSelCount">0</strong> pedido(s) selecionado(s)</span>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="closeVtexOrdersPickerModal()">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="vtexPickerImportBtn" onclick="confirmVtexOrdersPickerImport()" disabled>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          Importar selecionados
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="ordersSourceModal">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <div>
+        <div class="modal-eyebrow">Importação de Pedidos</div>
+        <div class="modal-title">Escolha a origem</div>
+        <div class="modal-sub">De onde os pedidos serão importados?</div>
+      </div>
+      <button type="button" class="modal-close" onclick="closeOrdersSourceModal()">×</button>
+    </div>
+    <div class="modal-body" style="padding:20px 24px 24px">
+      <div style="display:flex;flex-direction:column;gap:12px">
+
+        <!-- Shopee -->
+        <button onclick="chooseOrdersSource('shopee')" style="display:flex;align-items:center;gap:16px;padding:16px 18px;border-radius:12px;border:1.5px solid var(--border);background:var(--surface2);cursor:pointer;text-align:left;transition:border-color .2s,background .2s" onmouseover="this.style.borderColor='#ee4d2d';this.style.background='var(--surface3)'" onmouseout="this.style.borderColor='var(--border)';this.style.background='var(--surface2)'">
+          <div style="width:52px;height:52px;border-radius:12px;background:#fff;border:1px solid rgba(238,77,45,.2);display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:6px;box-sizing:border-box">
+            <img src="https://cdn.prod.website-files.com/618d2912818669913e63c92e/67641fb535e3dbdab23da151_logo-shopee-icon-1024.png" alt="Shopee" style="width:100%;height:100%;object-fit:contain" onerror="this.style.display='none';this.parentElement.innerHTML='<svg width=\'22\' height=\'22\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'#ee4d2d\' stroke-width=\'2\'><path d=\'M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z\'/><line x1=\'3\' y1=\'6\' x2=\'21\' y2=\'6\'/><path d=\'M16 10a4 4 0 01-8 0\'/></svg>'">
+          </div>
+          <div>
+            <div style="font-size:14px;font-weight:700;color:var(--text)">Shopee</div>
+            <div style="font-size:12px;color:var(--text3);margin-top:2px">Importar via planilha exportada da Shopee (.xlsx)</div>
+          </div>
+        </button>
+
+        <!-- Mercado Livre (SP) -->
+        <button id="ordersMlSourceOption" onclick="chooseOrdersSource('mercadolivre')" style="display:flex;align-items:center;gap:16px;padding:16px 18px;border-radius:12px;border:1.5px solid var(--border);background:var(--surface2);cursor:pointer;text-align:left;transition:border-color .2s,background .2s;position:relative" onmouseover="this.style.borderColor='#FFE600';this.style.background='var(--surface3)'" onmouseout="this.style.borderColor='var(--border)';this.style.background='var(--surface2)'">
+          <div style="width:52px;height:52px;border-radius:12px;background:#fff;border:1px solid rgba(52,131,250,.2);display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:6px;box-sizing:border-box">
+            <img src="https://s3-alpha.figma.com/hub/file/2219086010949659023/6a9eaab4-dea8-41c1-95e6-8eece610dec3-cover.png" alt="Mercado Livre" style="width:100%;height:100%;object-fit:contain" referrerpolicy="no-referrer">
+          </div>
+          <div style="flex:1">
+            <div style="font-size:14px;font-weight:700;color:var(--text)">Mercado Livre</div>
+            <div style="font-size:12px;color:var(--text3);margin-top:2px">Relatório “Vendas BR” (.xlsx) · Owner 120000992</div>
+          </div>
+          <span style="font-size:10px;font-weight:700;background:var(--brand);color:#fff;padding:2px 8px;border-radius:20px;letter-spacing:.5px">SP</span>
+        </button>
+
+        <!-- VTEX -->
+        <button id="ordersVtexSourceOption" onclick="chooseOrdersSource('vtex')" style="display:flex;align-items:center;gap:16px;padding:16px 18px;border-radius:12px;border:1.5px solid var(--border);background:var(--surface2);cursor:pointer;text-align:left;transition:border-color .2s,background .2s;position:relative" onmouseover="this.style.borderColor='#f75c0e';this.style.background='var(--surface3)'" onmouseout="this.style.borderColor='var(--border)';this.style.background='var(--surface2)'">
+          <div style="width:52px;height:52px;border-radius:12px;background:#fff;border:1px solid rgba(247,92,14,.2);display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:8px;box-sizing:border-box">
+            <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ_3Fq8OgPD1-Cl7I0kYtyT5i1P_yLmae3QNA&s" alt="VTEX" style="width:100%;height:100%;object-fit:contain" onerror="this.style.display='none';this.parentElement.innerHTML='<svg width=\'22\' height=\'22\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'#f75c0e\' stroke-width=\'2\'><path d=\'M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z\'/><polyline points=\'9 22 9 12 15 12 15 22\'/></svg>'">
+          </div>
+          <div style="flex:1">
+            <div style="font-size:14px;font-weight:700;color:var(--text)">VTEX</div>
+            <div style="font-size:12px;color:var(--text3);margin-top:2px">Lista paginada para escolher · Owner 40057493 · após <span id="ordersVtexCutoffLabel">31/03/2026</span></div>
+          </div>
+        </button>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="sourceModal">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <div>
+        <div class="modal-eyebrow">Importação de Clientes</div>
+        <div class="modal-title">Escolha a origem</div>
+        <div class="modal-sub">De onde os clientes serão importados?</div>
+      </div>
+      <button type="button" class="modal-close" onclick="closeSourceModal()">×</button>
+    </div>
+    <div class="modal-body" style="padding:20px 24px 24px">
+      <div style="display:flex;flex-direction:column;gap:12px">
+
+        <!-- Shopee -->
+        <button onclick="chooseSource('shopee')" style="display:flex;align-items:center;gap:16px;padding:16px 18px;border-radius:12px;border:1.5px solid var(--border);background:var(--surface2);cursor:pointer;text-align:left;transition:border-color .2s,background .2s" onmouseover="this.style.borderColor='#ee4d2d';this.style.background='var(--surface3)'" onmouseout="this.style.borderColor='var(--border)';this.style.background='var(--surface2)'">
+          <div style="width:52px;height:52px;border-radius:12px;background:#fff;border:1px solid rgba(238,77,45,.2);display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:6px;box-sizing:border-box">
+            <img src="https://cdn.prod.website-files.com/618d2912818669913e63c92e/67641fb535e3dbdab23da151_logo-shopee-icon-1024.png" alt="Shopee" style="width:100%;height:100%;object-fit:contain" onerror="this.style.display='none';this.parentElement.innerHTML='<svg width=\'22\' height=\'22\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'#ee4d2d\' stroke-width=\'2\'><path d=\'M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z\'/><line x1=\'3\' y1=\'6\' x2=\'21\' y2=\'6\'/><path d=\'M16 10a4 4 0 01-8 0\'/></svg>'">
+          </div>
+          <div>
+            <div style="font-size:14px;font-weight:700;color:var(--text)">Shopee</div>
+            <div style="font-size:12px;color:var(--text3);margin-top:2px">Importar via planilha exportada da Shopee</div>
+          </div>
+        </button>
+
+        <!-- Mercado Livre (SP) — clientes -->
+        <button id="clientsMlSourceOption" onclick="chooseSource('mercadolivre')" style="display:flex;align-items:center;gap:16px;padding:16px 18px;border-radius:12px;border:1.5px solid var(--border);background:var(--surface2);cursor:pointer;text-align:left;transition:border-color .2s,background .2s;position:relative" onmouseover="this.style.borderColor='#FFE600';this.style.background='var(--surface3)'" onmouseout="this.style.borderColor='var(--border)';this.style.background='var(--surface2)'">
+          <div style="width:52px;height:52px;border-radius:12px;background:#fff;border:1px solid rgba(52,131,250,.2);display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:6px;box-sizing:border-box">
+            <img src="https://s3-alpha.figma.com/hub/file/2219086010949659023/6a9eaab4-dea8-41c1-95e6-8eece610dec3-cover.png" alt="Mercado Livre" style="width:100%;height:100%;object-fit:contain" referrerpolicy="no-referrer">
+          </div>
+          <div style="flex:1">
+            <div style="font-size:14px;font-weight:700;color:var(--text)">Mercado Livre</div>
+            <div style="font-size:12px;color:var(--text3);margin-top:2px">Relatório “Vendas BR” (.xlsx) · Owner 120000992</div>
+          </div>
+          <span style="font-size:10px;font-weight:700;background:var(--brand);color:#fff;padding:2px 8px;border-radius:20px;letter-spacing:.5px">SP</span>
+        </button>
+
+        <!-- VTEX -->
+        <button id="vtexSourceOption" onclick="chooseSource('vtex')" style="display:flex;align-items:center;gap:16px;padding:16px 18px;border-radius:12px;border:1.5px solid var(--border);background:var(--surface2);cursor:pointer;text-align:left;transition:border-color .2s,background .2s;position:relative" onmouseover="this.style.borderColor='#f75c0e';this.style.background='var(--surface3)'" onmouseout="this.style.borderColor='var(--border)';this.style.background='var(--surface2)'">
+          <div style="width:52px;height:52px;border-radius:12px;background:#fff;border:1px solid rgba(247,92,14,.2);display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:8px;box-sizing:border-box">
+            <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ_3Fq8OgPD1-Cl7I0kYtyT5i1P_yLmae3QNA&s" alt="VTEX" style="width:100%;height:100%;object-fit:contain" onerror="this.style.display='none';this.parentElement.innerHTML='<svg width=\'22\' height=\'22\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'#f75c0e\' stroke-width=\'2\'><path d=\'M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z\'/><polyline points=\'9 22 9 12 15 12 15 22\'/></svg>'">
+          </div>
+          <div style="flex:1">
+            <div style="font-size:14px;font-weight:700;color:var(--text)">VTEX</div>
+            <div style="font-size:12px;color:var(--text3);margin-top:2px">Busca automática via API · clientes com pedidos após 31/03/2026</div>
+          </div>
+          <span style="font-size:10px;font-weight:700;background:var(--brand);color:#fff;padding:2px 8px;border-radius:20px;letter-spacing:.5px">SP</span>
+        </button>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL: NOVIDADES / O QUE MUDOU ══ -->
+<div class="modal-overlay" id="updateNewsModal" style="z-index:760">
+  <div class="modal" style="max-width:600px">
+    <div class="modal-header">
+      <div>
+        <div class="modal-eyebrow">Última atualização · 09/06/2026 às 01:49</div>
+        <div class="modal-title">O que mudou no sistema</div>
+        <div class="modal-sub">Em palavras simples — o que estava errado e como ficou agora</div>
+      </div>
+      <button type="button" class="modal-close" onclick="closeUpdateNews()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="news-list">
+
+        <div class="news-item">
+          <div class="news-ico">🧮</div>
+          <div class="news-body">
+            <div class="news-title">Pedidos com vários produtos</div>
+            <div class="news-antes"><b>Antes:</b> quando um pedido tinha mais de um item, as taxas e comissões eram contadas várias vezes — o valor das despesas ficava inflado (somava em dobro, triplo…).</div>
+            <div class="news-agora"><b>Agora:</b> cada taxa é contada uma única vez. O valor do pedido fica correto.</div>
+          </div>
+        </div>
+
+        <div class="news-item">
+          <div class="news-ico">💰</div>
+          <div class="news-body">
+            <div class="news-title">Valor das comissões/despesas</div>
+            <div class="news-antes"><b>Antes:</b> a tela mostrava um valor de comissão e enviava outro — não batia.</div>
+            <div class="news-agora"><b>Agora:</b> usamos sempre o valor <b>líquido</b> (o que a Shopee realmente desconta). O que você vê na tela é exatamente o que vai para o sistema.</div>
+          </div>
+        </div>
+
+        <div class="news-item">
+          <div class="news-ico">👥</div>
+          <div class="news-body">
+            <div class="news-title">Clientes duplicados</div>
+            <div class="news-antes"><b>Antes:</b> se a internet falhasse na hora de checar, o mesmo cliente podia ser cadastrado duas vezes.</div>
+            <div class="news-agora"><b>Agora:</b> na dúvida, o sistema <b>pula</b> em vez de duplicar. Nada de cliente repetido.</div>
+          </div>
+        </div>
+
+        <div class="news-item">
+          <div class="news-ico">🏢</div>
+          <div class="news-body">
+            <div class="news-title">Pedidos de empresa (CNPJ)</div>
+            <div class="news-antes"><b>Antes:</b> pedidos de empresa às vezes davam “contato não encontrado” mesmo com o cliente cadastrado.</div>
+            <div class="news-agora"><b>Agora:</b> o CNPJ é reconhecido corretamente e o pedido encontra o cliente.</div>
+          </div>
+        </div>
+
+        <div class="news-item">
+          <div class="news-ico">📒</div>
+          <div class="news-body">
+            <div class="news-title">Histórico separado por loja</div>
+            <div class="news-antes"><b>Antes:</b> o histórico misturava RJ, BA e SP — e limpar um apagava os outros.</div>
+            <div class="news-agora"><b>Agora:</b> cada loja tem o seu próprio histórico.</div>
+          </div>
+        </div>
+
+        <div class="news-item">
+          <div class="news-ico">✅</div>
+          <div class="news-body">
+            <div class="news-title">Mais avisos antes de errar</div>
+            <div class="news-agora"><b>Agora:</b> o sistema avisa quando um <b>CNPJ está inválido</b> e quando um produto está <b>sem código de IPI</b> (preço sem o desconto do imposto). Assim você confere antes de importar.</div>
+          </div>
+        </div>
+
+        <div class="news-item">
+          <div class="news-ico">🎨</div>
+          <div class="news-body">
+            <div class="news-title">Visual novo e mais fácil</div>
+            <div class="news-agora"><b>Agora:</b> a tela ficou mais moderna e leve. Tem um <b>tour</b> guiado e um botão <b>“Campos”</b> no topo que mostra de onde vem cada informação do cliente e do pedido — para tirar dúvidas na hora.</div>
+          </div>
+        </div>
+
+        <div class="news-note">
+          Dica: sempre que terminar uma importação, aparece um aviso lembrando de <b>revisar no Ploomes</b>.
+          E você pode usar o <b>Dry Run</b> (no topo) para simular sem criar nada.
+        </div>
+
+      </div>
+      <div class="modal-actions" style="margin-top:18px">
+        <span class="modal-actions-note">Dúvidas sobre um campo? Use o botão “Campos” depois de entrar.</span>
+        <button type="button" class="btn btn-primary" onclick="closeUpdateNews()">Entendi</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL: REFERÊNCIA DE CAMPOS ══ -->
+<div class="modal-overlay" id="fieldRefModal">
+  <div class="modal" style="max-width:600px">
+    <div class="modal-header">
+      <div>
+        <div class="modal-eyebrow">Referência</div>
+        <div class="modal-title">De onde vem cada campo</div>
+        <div class="modal-sub">O que usamos para montar cada informação no Ploomes</div>
+      </div>
+      <button type="button" class="modal-close" onclick="closeFieldRef()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="fref-tabs">
+        <button class="fref-tab active" id="frefTabCliente" onclick="frefTab('cliente')">Cadastro do Cliente</button>
+        <button class="fref-tab" id="frefTabPedido" onclick="frefTab('pedido')">Pedido</button>
+      </div>
+
+      <!-- CLIENTE -->
+      <div class="fref-panel active" id="frefPanelCliente">
+        <div class="fref-row"><div class="fref-key">Nome</div><div class="fref-val">Coluna <b>“Nome do destinatário”</b> (Shopee) · “Comprador” (Mercado Livre) · perfil do pedido (VTEX).</div></div>
+        <div class="fref-row"><div class="fref-key">CPF / CNPJ</div><div class="fref-val">Coluna <b>“CPF do Comprador”</b>. 11 dígitos = pessoa física (TypeId 2) · 14 dígitos = pessoa jurídica (TypeId 1). Validamos os dígitos verificadores.</div></div>
+        <div class="fref-row"><div class="fref-key">Endereço</div><div class="fref-val">Coluna <b>“Endereço de entrega”</b> dividida automaticamente em <b>rua · número · complemento</b>.</div></div>
+        <div class="fref-row"><div class="fref-key">Cidade</div><div class="fref-val">Buscada na API do Ploomes pelo <b>nome + UF</b>. Se a UF não casar, a cidade fica em branco (não chutamos outro estado).</div></div>
+        <div class="fref-row"><div class="fref-key">CEP / UF</div><div class="fref-val">Direto das colunas da planilha.</div></div>
+        <div class="fref-row"><div class="fref-key">E-mail NF-e</div><div class="fref-val">Definido <b>por loja</b>. Hoje preenchido apenas em <b>São Paulo</b> (5 destinatários).</div></div>
+        <div class="fref-row"><div class="fref-key">Telefone</div><div class="fref-val"><b>SP</b> recebe o fixo (11) 4416-6868 em todos; via VTEX também adicionamos o telefone do comprador.</div></div>
+        <div class="fref-row"><div class="fref-key">Responsável</div><div class="fref-val">Owner definido pela <b>origem</b> (Shopee / Mercado Livre / VTEX).</div></div>
+        <div class="fref-row"><div class="fref-key">Campos fixos</div><div class="fref-val">11 propriedades padrão Lar Plásticos (regime, natureza, etc.) enviadas automaticamente.</div></div>
+        <div class="fref-note">⚠ Duplicidade: se o CPF/CNPJ já existir no Ploomes, o contato é <b>pulado</b> — nunca criamos duplicado.</div>
+      </div>
+
+      <!-- PEDIDO -->
+      <div class="fref-panel" id="frefPanelPedido">
+        <div class="fref-row"><div class="fref-key">Nº do pedido</div><div class="fref-val">Coluna <b>“ID do pedido”</b>. No Mercado Livre, números &gt; 15 caracteres são cortados para caber no Sankhya (o original fica nas observações).</div></div>
+        <div class="fref-row"><div class="fref-key">Cliente</div><div class="fref-val">Localizado pelo <b>CPF/CNPJ</b> do comprador. Se não houver contato cadastrado, o pedido é <b>pulado</b> — importe os clientes antes.</div></div>
+        <div class="fref-row"><div class="fref-key">Produtos</div><div class="fref-val">Casados na ordem <b>SKU principal → SKU referência → nome</b> do produto.</div></div>
+        <div class="fref-row"><div class="fref-key">Quantidade</div><div class="fref-val">Coluna <b>“Quantidade”</b> de cada item.</div></div>
+        <div class="fref-row"><div class="fref-key">Preço unitário</div><div class="fref-val">Coluna <b>“Preço acordado”</b>, já com o <b>IPI deduzido</b> pelo código fiscal do produto.</div></div>
+        <div class="fref-row"><div class="fref-key">Despesas comerciais</div><div class="fref-val"><b>Comissão líquida + taxa de serviço líquida</b> do pedido (valor único, não multiplicado por item).</div></div>
+        <div class="fref-row"><div class="fref-key">Taxa de envio</div><div class="fref-val">Coluna <b>“Taxa de envio pagas pelo comprador”</b>.</div></div>
+        <div class="fref-row"><div class="fref-key">Desconto</div><div class="fref-val">Soma de cupons (Shopee + vendedor) + Leve Mais por Menos + ajuste PIX + moedas Shopee.</div></div>
+        <div class="fref-row"><div class="fref-key">Empresa / Local</div><div class="fref-val">Empresa Sankhya e Local de origem definidos pela <b>loja</b> (RJ / BA / SP).</div></div>
+        <div class="fref-row"><div class="fref-key">Owner / Tipo neg.</div><div class="fref-val">Definidos pela <b>origem</b> (Shopee / Mercado Livre / VTEX).</div></div>
+        <div class="fref-row"><div class="fref-key">Previsão entrega</div><div class="fref-val">Data de hoje <b>+ 3 dias</b>.</div></div>
+        <div class="fref-note">⚠ Duplicidade: checamos se o nº do pedido já existe naquele Owner antes de enviar — não duplicamos pedidos.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="tour-overlay" id="tourOverlay" onclick="tourOverlayClick(event)">
+  <div class="tour-spotlight" id="tourSpotlight" style="position:fixed;border:2px solid var(--brand);border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.72),0 0 24px var(--brand-glow);z-index:401;pointer-events:none;transition:all .35s cubic-bezier(.4,0,.2,1)"></div>
+  <div class="tour-tooltip" id="tourTooltip" style="position:fixed;z-index:402;max-width:360px;background:var(--bg2);border-radius:14px;border:1px solid var(--brand-b2);box-shadow:var(--shadow-lg);padding:18px 20px;transition:opacity .2s" onclick="event.stopPropagation()">
+    <div class="tour-tooltip-title" id="tourTooltipTitle" style="font-family:'Syne',sans-serif;font-size:15px;font-weight:700;color:var(--text);margin-bottom:7px;display:flex;align-items:center;gap:8px"></div>
+    <div class="tour-tooltip-body" id="tourTooltipBody" style="font-size:13px;line-height:1.55;color:var(--text2);margin-bottom:16px"></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <span id="tourProgress" style="font-size:11px;font-weight:600;color:var(--text3);font-family:'DM Mono',monospace"></span>
+      <div style="display:flex;gap:7px">
+        <button type="button" class="btn btn-ghost btn-sm" id="tourPrev" onclick="tourPrev()">Anterior</button>
+        <button type="button" class="btn btn-primary btn-sm" id="tourNext" onclick="tourNext()">Próximo</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="tourSkip" onclick="skipTour()">Pular</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ TOAST ══ -->
+<!-- ══════════════════════════════════
+     PAINEL: CONFIGURAÇÕES DE IDs
+══════════════════════════════════ -->
+<div id="configPanel" style="position:fixed;top:0;right:0;height:100vh;width:340px;background:var(--bg2);border-left:1px solid var(--border2);z-index:550;transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);overflow-y:auto;padding:28px 24px">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px">
+    <div>
+      <div style="font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:var(--text)">Configurações</div>
+      <div style="font-size:11px;color:var(--text3);margin-top:2px">IDs de negócio · válido nesta sessão</div>
+    </div>
+    <button type="button" class="modal-close" onclick="closeConfigPanel()">×</button>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <div>
+      <label style="font-size:11px;color:var(--text2);display:block;margin-bottom:5px;text-transform:uppercase;letter-spacing:.06em">Owner ID (Ploomes)</label>
+      <input type="number" id="cfgOwner" style="width:100%;padding:8px 10px;border-radius:7px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font-size:13px;font-family:'DM Mono',monospace">
+    </div>
+    <div>
+      <label style="font-size:11px;color:var(--text2);display:block;margin-bottom:5px;text-transform:uppercase;letter-spacing:.06em">Template ID (Pedidos)</label>
+      <input type="number" id="cfgTemplate" style="width:100%;padding:8px 10px;border-radius:7px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font-size:13px;font-family:'DM Mono',monospace">
+    </div>
+    <div>
+      <label style="font-size:11px;color:var(--text2);display:block;margin-bottom:5px;text-transform:uppercase;letter-spacing:.06em">Transportadora ID</label>
+      <input type="number" id="cfgTransportadora" style="width:100%;padding:8px 10px;border-radius:7px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font-size:13px;font-family:'DM Mono',monospace">
+    </div>
+    <div>
+      <label style="font-size:11px;color:var(--text2);display:block;margin-bottom:5px;text-transform:uppercase;letter-spacing:.06em">Centro de Resultado ID</label>
+      <input type="number" id="cfgCentroRes" style="width:100%;padding:8px 10px;border-radius:7px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font-size:13px;font-family:'DM Mono',monospace">
+    </div>
+    <div>
+      <label style="font-size:11px;color:var(--text2);display:block;margin-bottom:5px;text-transform:uppercase;letter-spacing:.06em">Natureza Fiscal ID</label>
+      <input type="number" id="cfgNatureza" style="width:100%;padding:8px 10px;border-radius:7px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font-size:13px;font-family:'DM Mono',monospace">
+    </div>
+    <div>
+      <label style="font-size:11px;color:var(--text2);display:block;margin-bottom:5px;text-transform:uppercase;letter-spacing:.06em">TOP Pedido ID</label>
+      <input type="number" id="cfgTopPedido" style="width:100%;padding:8px 10px;border-radius:7px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font-size:13px;font-family:'DM Mono',monospace">
+    </div>
+  </div>
+  <div style="margin-top:24px;padding-top:16px;border-top:1px solid var(--border)">
+    <div style="font-size:11px;color:var(--text3);margin-bottom:12px;line-height:1.5">Alterações valem apenas para esta sessão. Para tornar permanentes, edite <code>config.js</code> e faça deploy.</div>
+    <div style="display:flex;gap:8px">
+      <button type="button" class="btn btn-ghost btn-sm" onclick="closeConfigPanel()">Cancelar</button>
+      <button type="button" class="btn btn-primary btn-sm" onclick="saveConfigPanel()">Salvar sessão</button>
+    </div>
+  </div>
+  <div style="margin-top:24px;padding-top:16px;border-top:1px solid var(--border)">
+    <div style="font-size:11px;color:var(--text3);margin-bottom:10px">Ferramentas de manutenção</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button type="button" class="btn btn-ghost btn-sm" onclick="clearRuntimeCache()">Limpar cache in-memory</button>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="clearHistory().then(closeConfigPanel)" style="color:var(--danger);border-color:var(--danger)">Limpar histórico desta loja</button>
+    </div>
+  </div>
+</div>
+<div id="configPanelBg" onclick="closeConfigPanel()" style="display:none;position:fixed;inset:0;z-index:549;background:rgba(0,0,0,.4)"></div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+<!-- ══ JS — load order matters ══ -->
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/clientes.js"></script>
+<script src="js/pedidos.js"></script>
+<script src="js/enderecos.js"></script>
+<script src="js/atualizacao.js"></script>
+<script src="js/historico.js"></script>
+<script src="js/vtex.js"></script>
+<script src="js/vtex-orders.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/busca.js"></script>
+<script src="js/app.js"></script>
+
+
+<script>
+(function(){
+  document.addEventListener('DOMContentLoaded', function(){
+    const vid = document.getElementById('welcomeVideo');
+    const bar = document.getElementById('videoProgressBar');
+    if (!vid || !bar) return;
+    vid.addEventListener('timeupdate', function(){
+      if (!vid.duration) return;
+      bar.style.width = ((vid.currentTime / vid.duration) * 100).toFixed(1) + '%';
+    });
+  });
+})();
+</script>
+<script>
+// ─── INTRO MODAL ──────────────────────────────────────────────────────────────
+(function() {
+  var video      = document.getElementById("intro-video");
+  var overlay    = document.getElementById("intro-overlay");
+  var fill       = document.getElementById("intro-prog-fill");
+  var tapOverlay = document.getElementById("intro-tap");
+  var playBtn    = document.getElementById("intro-play-btn");
+  var progBar    = document.getElementById("intro-progress-bar");
+
+  if (!video) return;
+
+  // ── Estado interno ──
+  var _playing = false;
+  var _muted   = true;
+
+  // ── Helpers de UI ──
+  function setPlayUI(playing) {
+    _playing = playing;
+    var iconPlay  = document.getElementById("ctrl-icon-play");
+    var iconPause = document.getElementById("ctrl-icon-pause");
+    if (iconPlay)  iconPlay.style.display  = playing ? "none"  : "block";
+    if (iconPause) iconPause.style.display = playing ? "block" : "none";
+    // botão central: visível apenas quando pausado
+    if (playBtn) {
+      playBtn.classList.toggle("visible", !playing);
+    }
+  }
+
+  function setMuteUI(muted) {
+    _muted = muted;
+    var iconOff = document.getElementById("mute-icon-off");
+    var iconOn  = document.getElementById("mute-icon-on");
+    if (iconOff) iconOff.style.display = muted ? "none"  : "block";
+    if (iconOn)  iconOn.style.display  = muted ? "block" : "none";
+  }
+
+  function hideTap() {
+    if (tapOverlay) tapOverlay.classList.remove("show");
+  }
+
+  // ── Tenta iniciar o vídeo ──
+  function startVideo() {
+    video.muted = true;
+    setMuteUI(true);
+
+    var p = video.play();
+    if (p !== undefined) {
+      p.then(function() {
+        setPlayUI(true);
+        hideTap();
+        // Tenta tirar o mudo após user gesture bem-sucedida
+        // (ainda dentro da promise chain = contexto de interação)
+      }).catch(function(err) {
+        console.warn("[intro] autoplay bloqueado:", err);
+        // Mostra overlay de tap para o usuário iniciar manualmente
+        if (tapOverlay) tapOverlay.classList.add("show");
+        setPlayUI(false);
+      });
+    }
+  }
+
+  // ── Progresso ──
+  if (fill) {
+    video.addEventListener("timeupdate", function() {
+      if (!video.duration) return;
+      fill.style.width = ((video.currentTime / video.duration) * 100) + "%";
+    });
+  }
+
+  // ── Seek ao clicar na barra de progresso ──
+  if (progBar) {
+    progBar.addEventListener("click", function(e) {
+      if (!video.duration) return;
+      var rect = progBar.getBoundingClientRect();
+      var pct  = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      video.currentTime = pct * video.duration;
+    });
+  }
+
+  // ── Clique no botão play central ──
+  if (playBtn) {
+    playBtn.addEventListener("click", function(e) {
+      e.stopPropagation();
+      introTogglePlay();
+    });
+  }
+
+  // ── Clique no tap-to-play overlay ──
+  if (tapOverlay) {
+    tapOverlay.addEventListener("click", function() {
+      hideTap();
+      video.muted = true;
+      video.play().then(function() {
+        setPlayUI(true);
+      }).catch(function(){});
+    });
+  }
+
+  // ── Fechar clicando no backdrop ──
+  if (overlay) {
+    overlay.addEventListener("click", function(e) {
+      if (e.target === overlay) closeIntro();
+    });
+  }
+
+  // ── Eventos do vídeo ──
+  video.addEventListener("play",  function() { setPlayUI(true);  });
+  video.addEventListener("pause", function() { setPlayUI(false); });
+  video.addEventListener("ended", function() { setPlayUI(false); });
+
+  // Expõe startVideo globalmente para o app.js chamar após o login
+  window._introStartVideo = startVideo;
+})();
+
+function introTogglePlay() {
+  var video = document.getElementById("intro-video");
+  if (!video) return;
+  if (video.paused || video.ended) {
+    video.play().catch(function(){});
+  } else {
+    video.pause();
+  }
+}
+
+function toggleIntroMute() {
+  var video = document.getElementById("intro-video");
+  if (!video) return;
+  var nowMuted = !video.muted;
+  video.muted = nowMuted;
+  var iconOff = document.getElementById("mute-icon-off");
+  var iconOn  = document.getElementById("mute-icon-on");
+  if (iconOff) iconOff.style.display = nowMuted ? "none"  : "block";
+  if (iconOn)  iconOn.style.display  = nowMuted ? "block" : "none";
+  // Se estava pausado, dá play junto
+  if (video.paused) {
+    video.play().catch(function(){});
+  }
+}
+
+function updateMuteIcon(isMuted) {
+  var iconOff = document.getElementById("mute-icon-off");
+  var iconOn  = document.getElementById("mute-icon-on");
+  if (iconOff) iconOff.style.display = isMuted ? "none"  : "block";
+  if (iconOn)  iconOn.style.display  = isMuted ? "block" : "none";
+}
+
+function introUnmute() {
+  var video = document.getElementById("intro-video");
+  if (!video) return;
+  video.muted = false;
+  updateMuteIcon(false);
+  if (video.paused) video.play().catch(function(){});
+}
+
+function closeIntro() {
+  var overlay = document.getElementById("intro-overlay");
+  var video   = document.getElementById("intro-video");
+  if (!overlay || overlay.classList.contains("closing")) return;
+  overlay.classList.add("closing");
+  if (video) video.pause();
+  setTimeout(function() { overlay.style.display = "none"; }, 360);
+}
+</script>
+
+</body>
+</html>
