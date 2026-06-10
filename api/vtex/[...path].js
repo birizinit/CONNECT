@@ -8,6 +8,16 @@ function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
 }
 
+function forwardQueryString(req) {
+  const reqUrl = req.url || '';
+  const qIdx = reqUrl.indexOf('?');
+  if (qIdx < 0) return '';
+  return reqUrl.slice(qIdx + 1)
+    .split('&')
+    .filter(p => p && !/^path(?:=|%5B)/i.test(p))
+    .join('&');
+}
+
 module.exports = async function handler(req, res) {
   cors(res);
 
@@ -27,14 +37,12 @@ module.exports = async function handler(req, res) {
     return res.status(403).json({ error: 'Path VTEX não permitido: ' + rawPath });
   }
 
-  const vtexUrl = new URL(`https://${VTEX_ACCOUNT}.myvtex.com${rawPath}`);
-  Object.entries(req.query).forEach(([k, v]) => {
-    if (k === 'path') return;
-    vtexUrl.searchParams.set(k, Array.isArray(v) ? v[0] : v);
-  });
+  const vtexUrl = `https://${VTEX_ACCOUNT}.myvtex.com${rawPath}`;
+  const qs = forwardQueryString(req);
+  const upstreamUrl = qs ? `${vtexUrl}?${qs}` : vtexUrl;
 
   try {
-    const response = await fetch(vtexUrl.toString(), {
+    const response = await fetch(upstreamUrl, {
       method: 'GET',
       headers: {
         'X-VTEX-API-AppKey': VTEX_APP_KEY,

@@ -9,6 +9,17 @@ function cors(res) {
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
 }
 
+// Vercel req.query omite parâmetros OData ($filter, $select…). Repassa a query bruta da URL.
+function forwardQueryString(req) {
+  const reqUrl = req.url || '';
+  const qIdx = reqUrl.indexOf('?');
+  if (qIdx < 0) return '';
+  return reqUrl.slice(qIdx + 1)
+    .split('&')
+    .filter(p => p && !/^path(?:=|%5B)/i.test(p))
+    .join('&');
+}
+
 module.exports = async function handler(req, res) {
   cors(res);
 
@@ -24,15 +35,23 @@ module.exports = async function handler(req, res) {
   const apiPath = '/' + (Array.isArray(segments) ? segments.join('/') : segments || '');
 
   const isOrders = ORDERS_PATHS.some(re => re.test(apiPath));
-  const url = new URL((isOrders ? BASE_ORDERS : BASE_CONTACTS) + apiPath);
+  const base = isOrders ? BASE_ORDERS : BASE_CONTACTS;
 
-  Object.entries(req.query).forEach(([k, v]) => {
-    if (k === 'path') return;
-    url.searchParams.set(k, Array.isArray(v) ? v[0] : v);
-  });
+  let upstreamUrl = base + apiPath;
+  const qs = forwardQueryString(req);
+  if (qs) {
+    upstreamUrl += '?' + qs;
+  } else {
+    const url = new URL(upstreamUrl);
+    Object.entries(req.query).forEach(([k, v]) => {
+      if (k === 'path') return;
+      url.searchParams.set(k, Array.isArray(v) ? v[0] : v);
+    });
+    upstreamUrl = url.toString();
+  }
 
   try {
-    const resp = await fetch(url.toString(), {
+    const resp = await fetch(upstreamUrl, {
       method: req.method,
       headers: {
         'User-Key': PLOOMES_API_KEY,

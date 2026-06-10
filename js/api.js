@@ -85,13 +85,31 @@ async function ordersApiPatch(path, data) {
 
 async function checkDuplicateRegister(register) {
   if (!register) return false;
-  const esc = String(register).replace(/'/g, "''");
-  const res = await apiGet('Contacts', {
-    '$filter': `Register eq '${esc}'`,
-    '$select': 'Id',
-    '$top': '1',
-  });
-  return (res.value || []).length > 0;
+  const d = soDigitos(register);
+  if (!d) return false;
+
+  const variants = [d];
+  if (d.length === 11) {
+    const trimmed = d.replace(/^0+/, '');
+    if (trimmed && trimmed !== d) variants.push(trimmed);
+  } else if (d.length > 0 && d.length < 11) {
+    variants.push(d.padStart(11, '0'));
+  }
+
+  for (const reg of [...new Set(variants)]) {
+    const esc = reg.replace(/'/g, "''");
+    const res = await apiGet('Contacts', {
+      '$filter': `Register eq '${esc}'`,
+      '$select': 'Id,Register',
+      '$top': '1',
+    });
+    const items = res.value || [];
+    // Só duplicata se o Register retornado bater de fato (evita falso positivo sem $filter)
+    if (items.some(it => soDigitos(it.Register) === reg || soDigitos(it.Register) === d)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 async function processParallel(items, fn, concurrency = 3, onProgress = null) {
