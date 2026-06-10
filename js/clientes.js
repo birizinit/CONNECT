@@ -149,8 +149,7 @@ async function isDuplicateCPF(cpf) {
   if (!cpf) return false;
   // Fail-closed: se a checagem falhar (rede/429/500), propaga o erro para o chamador
   // PULAR o contato em vez de criá-lo — evita duplicatas em erro transitório.
-  const res = await apiPost('Contacts/IsDuplicate', { Register: cpf });
-  return res.value === true || res.IsDuplicate === true;
+  return checkDuplicateRegister(cpf);
 }
 
 async function createContact(c, terminal) {

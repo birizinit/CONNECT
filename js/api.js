@@ -83,6 +83,17 @@ async function ordersApiPatch(path, data) {
   return r.status === 204 ? {} : r.json();
 }
 
+async function checkDuplicateRegister(register) {
+  if (!register) return false;
+  const esc = String(register).replace(/'/g, "''");
+  const res = await apiGet('Contacts', {
+    '$filter': `Register eq '${esc}'`,
+    '$select': 'Id',
+    '$top': '1',
+  });
+  return (res.value || []).length > 0;
+}
+
 async function processParallel(items, fn, concurrency = 3, onProgress = null) {
   const results = [];
   let idx = 0;

@@ -106,8 +106,7 @@ async function vtexCheckDuplicate(doc){
   if(!doc) return false;
   // Fail-closed: erro na checagem propaga para o chamador PULAR o contato,
   // em vez de criá-lo e gerar duplicata em falha transitória.
-  const res = await apiPost('Contacts/IsDuplicate', { Register: doc });
-  return res.value === true || res.IsDuplicate === true;
+  return checkDuplicateRegister(doc);
 }
 
 // ── Cria contato no Ploomes a partir de dados VTEX ──
